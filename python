@@ -1,0 +1,324 @@
+import streamlit as st
+import matplotlib.pyplot as plt
+from textblob import TextBlob
+import pandas as pd
+import altair as alt
+import time
+
+st.set_page_config(
+    page_title="Advanced Sentiment Analyzer",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Custom CSS styling
+st.markdown("""
+<style>
+    .main-header {
+        font-size: 2.5rem;
+        color: #1E88E5;
+        text-align: center;
+        margin-bottom: 1rem;
+    }
+    .sub-header {
+        font-size: 1.5rem;
+        color: #26A69A;
+        margin-bottom: 1rem;
+    }
+    .result-box {
+        padding: 1.5rem;
+        border-radius: 0.5rem;
+        margin: 1rem 0;
+    }
+    .stTextInput > div > div > input {
+        font-size: 1rem;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# Title and introduction
+st.markdown("<h1 class='main-header'>📊 Advanced Sentiment Analyzer</h1>", unsafe_allow_html=True)
+st.markdown("""
+This app analyzes the sentiment of text input and provides visual analytics.
+Enter multiple sentences or paragraphs to see sentiment distribution and detailed analysis.
+""")
+
+# Sidebar controls
+st.sidebar.header("Settings")
+
+analysis_mode = st.sidebar.radio(
+    "Choose Analysis Mode",
+    ["Single Text", "Multiple Sentences", "Text File Upload"]
+)
+
+# Function for sentiment analysis
+@st.cache_data
+def analyze_sentiment(text):
+    """Analyzes sentiment using TextBlob."""
+    if not text.strip():
+        return "Neutral", 0.0, 0.0
+    
+    blob = TextBlob(text)
+    polarity = blob.sentiment.polarity
+    subjectivity = blob.sentiment.subjectivity
+    
+    if polarity > 0.1:
+        sentiment = "Positive"
+    elif polarity < -0.1:
+        sentiment = "Negative"
+    else:
+        sentiment = "Neutral"
+        
+    return sentiment, polarity, subjectivity
+
+# Function to create sentiment chart
+def create_sentiment_chart(sentiment_data):
+    chart = alt.Chart(sentiment_data).mark_bar().encode(
+        x=alt.X('Sentiment:N', sort=None, axis=alt.Axis(labelAngle=0)),
+        y='Count:Q',
+        color=alt.Color('Sentiment:N', scale=alt.Scale(
+            domain=['Positive', 'Neutral', 'Negative'],
+            range=['#4CAF50', '#9E9E9E', '#F44336']
+        ))
+    ).properties(
+        width=600,
+        height=400,
+        title='Sentiment Distribution'
+    )
+    return chart
+
+# Main content based on selected mode
+if analysis_mode == "Single Text":
+    st.markdown("<h2 class='sub-header'>Analyze a Single Text</h2>", unsafe_allow_html=True)
+    
+    text_input = st.text_area(
+        "Enter your text for sentiment analysis:",
+        height=150,
+        placeholder="Type or paste your text here..."
+    )
+    
+    if st.button("Analyze Sentiment"):
+        if text_input:
+            with st.spinner("Analyzing sentiment..."):
+                # Add slight delay for effect
+                time.sleep(0.5)
+                
+                sentiment, polarity, subjectivity = analyze_sentiment(text_input)
+                
+                # Display result with appropriate color
+                color_map = {
+                    "Positive": "#4CAF50",
+                    "Neutral": "#9E9E9E",
+                    "Negative": "#F44336"
+                }
+                
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    st.markdown(f"""
+                    <div class='result-box' style='background-color: {color_map[sentiment]}20;'>
+                        <h3>Sentiment: <span style='color: {color_map[sentiment]};'>{sentiment}</span></h3>
+                        <p>Polarity Score: {polarity:.2f}</p>
+                        <p>Subjectivity Score: {subjectivity:.2f}</p>
+                    </div>
+                    """, unsafe_allow_html=True)
+                
+                with col2:
+                    # Create gauge chart for polarity
+                    fig, ax = plt.subplots(figsize=(4, 0.5))
+                    ax.barh(0, 2, color='#EEEEEE', height=0.3)
+                    ax.barh(0, polarity + 1, color=color_map[sentiment], height=0.3)
+                    ax.set_xlim(0, 2)
+                    ax.set_xticks([0, 1, 2])
+                    ax.set_xticklabels(['Negative', 'Neutral', 'Positive'])
+                    ax.set_yticks([])
+                    ax.axvline(x=1, color='black', linestyle='-', alpha=0.3)
+                    st.pyplot(fig)
+                
+                # Word count and statistics
+                st.subheader("Text Statistics")
+                word_count = len(text_input.split())
+                char_count = len(text_input)
+                sentence_count = len(text_input.split('.'))
+                
+                col1, col2, col3 = st.columns(3)
+                col1.metric("Word Count", word_count)
+                col2.metric("Character Count", char_count)
+                col3.metric("Sentence Count", sentence_count)
+        else:
+            st.warning("Please enter some text to analyze.")
+
+elif analysis_mode == "Multiple Sentences":
+    st.markdown("<h2 class='sub-header'>Analyze Multiple Sentences</h2>", unsafe_allow_html=True)
+    
+    # Input for number of sentences
+    num_sentences = st.number_input("How many sentences do you want to analyze?", 
+                                    min_value=1, max_value=20, value=3)
+    
+    # Create input fields for each sentence
+    sentences = []
+    for i in range(num_sentences):
+        sentence = st.text_input(f"Sentence #{i+1}:", key=f"sentence_{i}")
+        sentences.append(sentence)
+    
+    if st.button("Analyze All Sentences"):
+        if all(sentences):
+            with st.spinner("Analyzing sentences..."):
+                # Analyze each sentence
+                results = []
+                sentiment_counts = {"Positive": 0, "Neutral": 0, "Negative": 0}
+                
+                for i, sentence in enumerate(sentences):
+                    sentiment, polarity, subjectivity = analyze_sentiment(sentence)
+                    results.append({
+                        "Sentence": sentence,
+                        "Sentiment": sentiment,
+                        "Polarity": polarity,
+                        "Subjectivity": subjectivity
+                    })
+                    sentiment_counts[sentiment] += 1
+                
+                # Create DataFrame
+                df = pd.DataFrame(results)
+                
+                # Display table with results
+                st.subheader("Sentiment Analysis Results")
+                st.dataframe(
+                    df,
+                    column_config={
+                        "Sentence": "Text",
+                        "Sentiment": st.column_config.Column(
+                            "Sentiment",
+                            help="The overall sentiment classification",
+                            width="medium",
+                        ),
+                        "Polarity": st.column_config.NumberColumn(
+                            "Polarity Score",
+                            help="Score from -1 (negative) to 1 (positive)",
+                            format="%.2f",
+                        ),
+                        "Subjectivity": st.column_config.NumberColumn(
+                            "Subjectivity",
+                            help="Score from 0 (objective) to 1 (subjective)",
+                            format="%.2f",
+                        ),
+                    },
+                    hide_index=True,
+                )
+                
+                # Create chart data
+                chart_data = pd.DataFrame({
+                    'Sentiment': list(sentiment_counts.keys()),
+                    'Count': list(sentiment_counts.values())
+                })
+                
+                # Display chart
+                st.subheader("Sentiment Distribution")
+                st.altair_chart(create_sentiment_chart(chart_data), use_container_width=True)
+        else:
+            st.warning("Please fill in all sentence fields.")
+
+else:  # Text File Upload
+    st.markdown("<h2 class='sub-header'>Analyze Text from File</h2>", unsafe_allow_html=True)
+    
+    uploaded_file = st.file_uploader("Upload a text file", type=["txt"])
+    
+    split_method = st.radio(
+        "How to split the text?",
+        ["By Sentences", "By Paragraphs"]
+    )
+    
+    if uploaded_file is not None:
+        # Read and display the file
+        content = uploaded_file.read().decode("utf-8")
+        with st.expander("Preview uploaded text"):
+            st.write(content[:500] + ("..." if len(content) > 500 else ""))
+        
+        if st.button("Analyze File Content"):
+            with st.spinner("Analyzing content..."):
+                # Split text based on selected method
+                if split_method == "By Sentences":
+                    segments = [s.strip() for s in content.split('.') if s.strip()]
+                else:
+                    segments = [p.strip() for p in content.split('\n\n') if p.strip()]
+                
+                # Analyze each segment
+                results = []
+                sentiment_counts = {"Positive": 0, "Neutral": 0, "Negative": 0}
+                overall_polarity = 0
+                
+                for segment in segments:
+                    if segment:  # Skip empty segments
+                        sentiment, polarity, subjectivity = analyze_sentiment(segment)
+                        results.append({
+                            "Text": segment[:100] + "..." if len(segment) > 100 else segment,
+                            "Sentiment": sentiment,
+                            "Polarity": polarity,
+                            "Subjectivity": subjectivity
+                        })
+                        sentiment_counts[sentiment] += 1
+                        overall_polarity += polarity
+                
+                if results:
+                    # Calculate overall sentiment
+                    avg_polarity = overall_polarity / len(results)
+                    if avg_polarity > 0.1:
+                        overall_sentiment = "Positive"
+                    elif avg_polarity < -0.1:
+                        overall_sentiment = "Neutral"
+                    else:
+                        overall_sentiment = "Negative"
+                    
+                    # Display overall results
+                    col1, col2, col3 = st.columns(3)
+                    col1.metric("Total Segments", len(results))
+                    col2.metric("Overall Sentiment", overall_sentiment)
+                    col3.metric("Average Polarity", f"{avg_polarity:.2f}")
+                    
+                    # Create and display chart
+                    chart_data = pd.DataFrame({
+                        'Sentiment': list(sentiment_counts.keys()),
+                        'Count': list(sentiment_counts.values())
+                    })
+                    
+                    st.subheader("Sentiment Distribution")
+                    st.altair_chart(create_sentiment_chart(chart_data), use_container_width=True)
+                    
+                    # Display detailed results
+                    st.subheader("Detailed Analysis")
+                    df = pd.DataFrame(results)
+                    st.dataframe(df, hide_index=True)
+                else:
+                    st.warning("No valid text segments found in the file.")
+
+# Footer
+st.markdown("---")
+st.markdown("""
+<div style="text-align: center">
+    <p>Built with ❤ using Streamlit and TextBlob</p>
+    <p>This app provides sentiment analysis for text using natural language processing techniques.</p>
+</div>
+""", unsafe_allow_html=True)
+
+# Extra tip in sidebar
+st.sidebar.markdown("---")
+st.sidebar.subheader("📝 Tips")
+st.sidebar.info("""
+- For best results, use clear and complete sentences
+- More text usually leads to more accurate sentiment analysis
+- The polarity score ranges from -1 (very negative) to +1 (very positive)
+- The subjectivity score ranges from 0 (very objective) to 1 (very subjective)
+""")
+
+# Display requirements
+st.sidebar.markdown("---")
+st.sidebar.subheader("Requirements")
+st.sidebar.code("""
+streamlit
+textblob
+pandas
+matplotlib
+nltk
+altair
+""")
