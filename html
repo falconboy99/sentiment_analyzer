@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🎮 Guessing Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Orbitron', sans-serif;
+      background: url('https://i.pinimg.com/originals/1f/2e/34/1f2e3404f7e450a163eb1b5ac9bce6c5.gif') no-repeat center center fixed;
+      background-size: cover;
+      color: #fff;
+      text-align: center;
+      padding: 40px 20px;
+    }
+    h1 {
+      font-size: 2.8rem;
+      color: #ffe600;
+      text-shadow: 2px 2px 4px #000;
+      animation: fadeIn 2s ease-in-out;
+    }
+    .container {
+      background: rgba(0, 0, 0, 0.8);
+      padding: 30px;
+      border-radius: 15px;
+      max-width: 600px;
+      margin: auto;
+      box-shadow: 0 0 20px #ff0099;
+      animation: slideUp 1.2s ease-out;
+    }
+    input, button {
+      padding: 12px;
+      margin: 10px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+    }
+    input {
+      width: 80px;
+      text-align: center;
+      background-color: #333;
+      color: #ffe600;
+    }
+    button {
+      cursor: pointer;
+      background: linear-gradient(45deg, #ff0099, #493240);
+      color: white;
+      transition: transform 0.2s;
+    }
+    button:hover {
+      transform: scale(1.1);
+    }
+    .log {
+      text-align: left;
+      background: #111;
+      padding: 15px;
+      height: 200px;
+      overflow-y: auto;
+      border-radius: 10px;
+      margin-top: 20px;
+      font-size: 0.9rem;
+      color: #ffe600;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(40px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <h1>✨ Guessing Game ✨</h1>
+  <div class="container">
+    <p>🤫 Think of a number between 0 and <input id="max" type="number" value="100"> then hit START!</p>
+    <button onclick="startGame()">🎬 Start Game</button>
+
+    <div id="controls" style="display:none;">
+      <h2>💡 My Guess: <span id="guess"></span></h2>
+      <button onclick="respond('h')">🔼 Higher</button>
+      <button onclick="respond('l')">🔽 Lower</button>
+      <button onclick="respond('c')">✅ Correct</button>
+    </div>
+
+    <div class="log" id="log"></div>
+  </div>
+
+  <script>
+    let low, high, guess, tries;
+
+    function logMessage(msg) {
+      const log = document.getElementById("log");
+      log.innerHTML += <div>🌸 ${msg}</div>;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function startGame() {
+      const max = parseInt(document.getElementById("max").value);
+      if (isNaN(max) || max <= 0) {
+        alert("Please enter a valid maximum number, senpai! ✨");
+        return;
+      }
+      low = 0;
+      high = max;
+      tries = 0;
+      document.getElementById("log").innerHTML = "";
+      document.getElementById("controls").style.display = "block";
+      makeGuess();
+    }
+
+    function makeGuess() {
+      if (low > high) {
+        logMessage("⚠ Your hints were too confusing! Try again, senpai~!");
+        document.getElementById("controls").style.display = "none";
+        return;
+      }
+      guess = Math.floor((low + high) / 2);
+      tries++;
+      document.getElementById("guess").textContent = guess;
+    }
+
+    function respond(feedback) {
+      if (feedback === 'h') {
+        low = guess + 1;
+        logMessage(🔼 Guess ${guess} was too low, senpai.);
+      } else if (feedback === 'l') {
+        high = guess - 1;
+        logMessage(🔽 Guess ${guess} was too high, senpai.);
+      } else if (feedback === 'c') {
+        logMessage(🎉 Yatta~! I guessed it! It was ${guess}. Only took ${tries} tries! ✨);
+        document.getElementById("controls").style.display = "none";
+        return;
+      }
+      makeGuess();
+    }
+  </script>
+</body>
+</html>
